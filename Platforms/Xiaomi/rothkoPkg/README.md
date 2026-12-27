@@ -12,8 +12,42 @@ a different configuration.
 
 Do not flash this build. Only test the read-only slice driver in isolation.
 Real initrd bounds, memory reservations and framebuffer placement are unknown.
-Early firmware can write to fixed pstore and display addresses. Never write
-or erase LK on either slot, directly or indirectly.
+The DEBUG path can write to fixed pstore and display addresses. The
+RELEASE target omits those early debug hooks and requires a live display
+handoff and a validated scanout. It still uses the assumed stack, heap and
+other memory regions. Never write or erase LK on either slot, directly
+or indirectly.
+
+### RELEASE firmware build
+
+Tested at `db6311053464bbd1dbbfe313ce7b8d14eb68eed7` on Ubuntu 24.04
+with Clang 18.1.3 and Python 3.12.3. Use sibling checkouts as specified
+above. Initialize the DarwinBoot submodule in the core checkout first.
+Run these commands from the firmware checkout. A full Mono installation
+provides the assemblies needed by the packaged NuGet client.
+
+```sh
+sudo apt-get install -y git ca-certificates build-essential clang llvm lld uuid-dev nasm \
+  gcc-aarch64-linux-gnu python3-venv python3-pip gettext acpica-tools unzip curl mono-devel
+git submodule update --init --jobs=6
+python3 -m venv ../venv
+. ../venv/bin/activate
+pip install -r pip-requirements.txt
+dev=Platforms/Xiaomi/rothkoPkg/DeviceBuild.py
+python3 "$dev" --update
+python3 "$dev" --setup
+export CLANGDWARF_BIN=/usr/bin/
+python3 "$dev" TARGET=RELEASE ENABLE_SECUREBOOT=0 FD_BASE=0x40400000 \
+  FD_SIZE=0x200000 FD_BLOCKS=0x200 DEVICE_MODEL=0 DISABLE_DEBUG_MACRO_CHECK=TRUE
+```
+
+The build emitted `Build/rothkoPkg/RELEASE_CLANGDWARF/FV/SILICIUM_UEFI.fd`
+(2,097,152 bytes). Image validation covered 54 modules. The build report
+listed DiskIoDxe, PartitionDxe, Fat, UniXNUDxe, RothkoRamDiskDxe, DarwinBoot
+and UniXNU. It omitted MtkUfsDxe, UFS pass-through, SCSI and RothkoHighMemDxe.
+SEC used MDEPKG_NDEBUG and null debug/serial libraries. The compressed
+volume occupied 0x55420 bytes. This build excludes the Android boot
+container, user firmware, kernel prelink and an actual device boot.
 
 ### Isolated build with Zig 0.13
 
