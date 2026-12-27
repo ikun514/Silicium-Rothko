@@ -72,6 +72,7 @@
   UniXNULib|UniXNUPkg/Library/UniXNULib/UniXNULib.inf
 
 [BuildOptions]
+  RELEASE_CLANGDWARF_AARCH64_CC_FLAGS = -DMDEPKG_NDEBUG
   CLANGDWARF:*_*_*_CC_FLAGS = -fno-stack-protector
 
 [BuildOptions.common.EDKII.DXE_RUNTIME_DRIVER]

@@ -1102,9 +1102,10 @@ ReadDeviceTree (
   mFbBase = Fdt32ToCpu (*Prop);
 
   Prop = FdtGetProp ((VOID *)(UINTN)Dtb, Chosen, "atag,videolfb-fb_base_h", &Length);
-  if ((Prop != NULL) && (Length == sizeof (UINT32))) {
-    mFbBase |= ((UINT64)Fdt32ToCpu (*Prop) << 32);
+  if ((Prop == NULL) || (Length != sizeof (UINT32))) {
+    return EFI_NOT_FOUND;
   }
+  mFbBase |= ((UINT64)Fdt32ToCpu (*Prop) << 32);
 
   Prop = FdtGetProp ((VOID *)(UINTN)Dtb, Chosen, "atag,videolfb-vramSize", &Length);
   if ((Prop == NULL) || (Length != sizeof (UINT32))) {
@@ -1435,20 +1436,8 @@ RothkoDisplayEntry (
   RothkoStage (13);
   Status = ReadDeviceTree ();
   if (EFI_ERROR (Status)) {
-    if (Status == EFI_NOT_FOUND) {
-      //
-      // Fall back to the address observed on the running device. The GOP is
-      // still installed so the console can show something, but no frame is
-      // pushed until a scanout is validated.
-      //
-      mFbBase = 0x00000000FD91F000ULL;
-      mFbSize = 0x00000000026E0000ULL;
-      DEBUG ((DEBUG_WARN, "ROTHKO: using fallback framebuffer %lx\n", mFbBase));
-      Status  = EFI_SUCCESS;
-    } else {
-      ROTHKO_HALT (1);
-      return Status;
-    }
+    // No guessed framebuffer when the live DT handoff is missing.
+    return Status;
   }
 
   Status = LocateMemoryRegionByName ("Display Reserved", &FrameBufferRegion);
@@ -1464,6 +1453,9 @@ RothkoDisplayEntry (
   //
   RothkoStage (14);
   ProbeScanouts ();
+  if (mScanoutCount == 0) {
+    return EFI_NOT_FOUND;
+  }
   DEBUG ((DEBUG_WARN, "ROTHKO: %u validated scanout layer(s)\n", mScanoutCount));
 
   //
