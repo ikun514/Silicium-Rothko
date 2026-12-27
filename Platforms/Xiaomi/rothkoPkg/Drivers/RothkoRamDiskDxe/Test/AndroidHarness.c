@@ -18,6 +18,7 @@ static UINT32 *FakeTree = Tree;
 static UINT8 *Shim;
 static int Installed;
 
+VOID *EFIAPI ZeroMem (VOID *To, UINTN N) { return memset (To, 0, N); }
 VOID *EFIAPI CopyMem (VOID *To, CONST VOID *From, UINTN N) { return memcpy (To, From, N); }
 INTN EFIAPI CompareMem (CONST VOID *A, CONST VOID *B, UINTN N) { return memcmp (A, B, N); }
 UINT32 EFIAPI ReadUnaligned32 (CONST VOID *P) { UINT32 V; memcpy (&V, P, 4); return V; }
@@ -51,7 +52,7 @@ static EFI_BOOT_SERVICES Services = { .InstallMultipleProtocolInterfaces = Insta
 EFI_BOOT_SERVICES *gBS = &Services;
 
 int main (int argc, char **argv) {
-  if (argc == 4 && !strcmp (argv[3], "fileset")) {
+  if (argc == 4 && (!strcmp (argv[3], "fileset") || !strcmp (argv[3], "sparse"))) {
     // Private process mappings only. Never replace existing mappings.
     const int Flags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE;
     const UINTN Bytes = 0x06000000;
@@ -78,6 +79,28 @@ int main (int argc, char **argv) {
     Fat[32] ^= 1;
     CHECK (RothkoRamDiskEntry (NULL, NULL) == EFI_COMPROMISED_DATA && !Installed);
     Fat[32] ^= 1;
+    if (!strcmp (argv[3], "sparse")) {
+      UINT8 Sample[8192];
+      UINTN I, Hole = SPARSE_PREFIX;
+      UINT8 *Vbr = Fat + SPARSE_PAGE * SPARSE_START;
+      CHECK (RothkoSparseValid (Fat, Bytes));
+      CHECK (!RothkoSparseValid (Fat, Bytes - 1));
+      Vbr[39] ^= 0x40;
+      CHECK (!RothkoSparseValid (Fat, Bytes));
+      Vbr[39] ^= 0x40;
+      while (Hole < SPARSE_LOGICAL / SPARSE_PAGE && Le16 (Fat + 16 + Hole * 2)) ++Hole;
+      CHECK (Hole < SPARSE_LOGICAL / SPARSE_PAGE);
+      CHECK (RothkoRamDiskEntry (NULL, NULL) == EFI_SUCCESS && Installed == 1);
+      CHECK (mMedia.ReadOnly && mMedia.LastBlock == SPARSE_LOGICAL / 512 - 1);
+      CHECK (mIo.ReadBlocks (&mIo, 1, Hole * 8 - 1, 4608, Sample) == EFI_SUCCESS);
+      CHECK (!memcmp (Sample, Vbr + Hole * SPARSE_PAGE - 512, 512));
+      for (I = 512; I < 4608; ++I) CHECK (!Sample[I]);
+      CHECK (mIo.ReadBlocks (&mIo, 1, mMedia.LastBlock, 512, Sample) == EFI_SUCCESS);
+      CHECK (mIo.ReadBlocks (&mIo, 1, mMedia.LastBlock, 1024, Sample) == EFI_INVALID_PARAMETER);
+      CHECK (mIo.WriteBlocks (&mIo, 1, 0, 512, Sample) == EFI_WRITE_PROTECTED);
+      puts ("PASS: sparse 112 MiB FAT, physical limit, root bounds, hole, final block and write refusal");
+      return 0;
+    }
     CHECK (RothkoRamDiskEntry (NULL, NULL) == EFI_SUCCESS && Installed == 1);
     CHECK (mBase == Fat && mMedia.ReadOnly && mMedia.LastBlock == Bytes / 512 - 1);
     UINT8 Last[512];

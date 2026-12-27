@@ -86,6 +86,22 @@ Truncation, duplicate volumes, invalid reads and writes were rejected.
 The freestanding driver also compiled. This is separate from the full FD
 build and does not prove FDT placement, firmware dispatch or menu rendering.
 
+### Sparse fileset volume
+
+The extended Image still occupies 120 MiB. In the existing reserved
+96 MiB slot the driver also accepts K70USP01, a read-only 112 MiB FAT32.
+The 64 KiB header contains the 8-byte tag, little-endian 32-bit logical
+size and page size (4096), then 28672 little-endian 16-bit page numbers.
+Zero represents an all-zero page. Other entries must be consecutive from
+page 16 within the physical slot. The first 512 pages are mandatory and
+contain the boot sector and root directory. No memory map changes, UFS
+requests or new firmware protocols are required.
+
+Pass the packed slot, fileset shim and the word sparse to AndroidHarness.
+It checks header, index and VBR rejection, a read crossing into a hole,
+the last sector and write refusal. Retain the original fileset argument
+for a dense 96 MiB disk.
+
 ## Upstream notes
 
 

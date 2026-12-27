@@ -11,11 +11,13 @@
 #include <Protocol/BlockIo.h>
 #include <Protocol/DevicePath.h>
 #include "RothkoSlice.h"
+#include "RothkoSparse.h"
 
 extern EFI_GUID gSiliciumEntryArgHobGuid;
 
 STATIC CONST UINT8         *mBase;
 STATIC UINTN               mLength;
+STATIC BOOLEAN             mSparse;
 STATIC EFI_BLOCK_IO_MEDIA  mMedia;
 
 #pragma pack(1)
@@ -49,6 +51,9 @@ Read (EFI_BLOCK_IO_PROTOCOL *This, UINT32 Media, EFI_LBA Lba, UINTN Bytes, VOID 
   }
   if ((Buffer == NULL) || !RothkoReadRange (mLength, Lba, Bytes, &Offset)) {
     return EFI_INVALID_PARAMETER;
+  }
+  if (mSparse) {
+    return RothkoSparseRead (mBase, Offset, Bytes, Buffer) ? EFI_SUCCESS : EFI_DEVICE_ERROR;
   }
   CopyMem (Buffer, mBase + Offset, Bytes);
   return EFI_SUCCESS;
@@ -137,12 +142,21 @@ RothkoRamDiskEntry (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
       return EFI_COMPROMISED_DATA;
     }
     mBase = (CONST UINT8 *)(UINTN)Fat.Address;
-    mLength = RothkoVolumeSize (mBase, Fat.Length);
-    if (mLength != Fat.Length) {
-      return EFI_COMPROMISED_DATA;
+    mSparse = CompareMem (mBase, "K70USP01", 8) == 0;
+    if (mSparse) {
+      if (!RothkoSparseValid (mBase, Fat.Length)) {
+        return EFI_COMPROMISED_DATA;
+      }
+      mLength = SPARSE_LOGICAL;
+    } else {
+      mLength = RothkoVolumeSize (mBase, Fat.Length);
+      if (mLength != Fat.Length) {
+        return EFI_COMPROMISED_DATA;
+      }
     }
     Offset = Fat.Address - Source.Address;
   } else {
+    mSparse = FALSE;
     if (!RothkoFindSlice ((CONST UINT8 *)(UINTN)Start, (UINTN)(End - Start), &Offset, &mLength)) {
       DEBUG ((DEBUG_ERROR, "ROTHKO: no unique K70U lab volume in initrd\n"));
       return EFI_NOT_FOUND;

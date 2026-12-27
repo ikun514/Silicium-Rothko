@@ -10,6 +10,7 @@
 [Sources]
   RothkoRamDiskDxe.c
   RothkoSlice.h
+  RothkoSparse.h
 
 [Packages]
   MdePkg/MdePkg.dec
