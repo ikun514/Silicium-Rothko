@@ -44,9 +44,11 @@ static EFI_BOOT_SERVICES Services = { .InstallMultipleProtocolInterfaces = Insta
 EFI_BOOT_SERVICES *gBS = &Services;
 
 int main (int argc, char **argv) {
-  const UINTN Prefix = 55688480, Volume = 40 * 1024 * 1024, Tail = 2790449;
+  const int Menu = argc == 3 && !strcmp (argv[2], "menu");
+  const UINTN Prefix = Menu ? 41094836 : 55688480;
+  const UINTN Volume = (Menu ? 1 : 40) * 1024 * 1024, Tail = Menu ? 512 : 2790449;
   UINT8 Block[512];
-  CHECK (argc == 2);
+  CHECK (argc == 2 || Menu);
   FILE *File = fopen (argv[1], "rb");
   CHECK (File != NULL);
   ArenaSize = Prefix + Volume + Tail;
@@ -68,7 +70,8 @@ int main (int argc, char **argv) {
   CHECK (RothkoRamDiskEntry (NULL, NULL) == EFI_SUCCESS && Installed == 1);
   CHECK (mBase == Arena + Prefix && mMedia.ReadOnly && mMedia.LastBlock == Volume / 512 - 1);
   CHECK (mIo.ReadBlocks (&mIo, 1, 0, 512, Block) == EFI_SUCCESS);
-  CHECK (!memcmp (Block + 71, "K70UTEST   FAT32   ", 19));
+  CHECK (!memcmp (Block + (Menu ? 43 : 71),
+                  Menu ? "K70UMENU   FAT12   " : "K70UTEST   FAT32   ", 19));
   CHECK (mIo.ReadBlocks (&mIo, 1, mMedia.LastBlock, 512, Block) == EFI_SUCCESS);
   CHECK (mIo.ReadBlocks (&mIo, 1, mMedia.LastBlock + 1, 512, Block) == EFI_INVALID_PARAMETER);
   CHECK (mIo.ReadBlocks (&mIo, 1, MAX_UINT64, 512, Block) == EFI_INVALID_PARAMETER);

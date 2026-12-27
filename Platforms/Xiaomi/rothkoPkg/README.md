@@ -71,6 +71,21 @@ and Block I/O callbacks. The K70U process found 81,920 sectors at offset
 55,688,480 and rejected ambiguous, truncated and out-of-range input and writes.
 This does not establish real firmware dispatch or an XNU boot.
 
+### Optional FAT12 menu fixture
+
+UniXNU 988d8af supports a built-in menu without a volume. To test the
+external configuration path separately, generate K70U-M01-v1.menu.fat
+with scripts/entry/menu_volume.py in the device repository. The driver
+accepts a single K70UMENU FAT12 fixture with the specified geometry or
+the previous K70UTEST FAT32 fixture. Mixing both is ambiguous.
+
+The Android harness takes the FAT12 file followed by the literal argument
+`menu`. The real driver in the AArch64 test process located 2,048 sectors
+at synthetic offset 41,094,836, using the observed B normal fragment length.
+Truncation, duplicate volumes, invalid reads and writes were rejected.
+The freestanding driver also compiled. This is separate from the full FD
+build and does not prove FDT placement, firmware dispatch or menu rendering.
+
 ## Upstream notes
 
 

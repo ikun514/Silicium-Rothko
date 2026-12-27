@@ -125,7 +125,7 @@ RothkoRamDiskEntry (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
     return EFI_COMPROMISED_DATA;
   }
   if (!RothkoFindSlice ((CONST UINT8 *)(UINTN)Start, (UINTN)(End - Start), &Offset, &mLength)) {
-    DEBUG ((DEBUG_ERROR, "ROTHKO: no unique K70UTEST volume in initrd\n"));
+    DEBUG ((DEBUG_ERROR, "ROTHKO: no unique K70U lab volume in initrd\n"));
     return EFI_NOT_FOUND;
   }
   mBase = (CONST UINT8 *)(UINTN)(Start + Offset);
