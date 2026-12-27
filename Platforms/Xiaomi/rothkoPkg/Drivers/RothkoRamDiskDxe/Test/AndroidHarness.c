@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #undef NULL
 #include "../RothkoRamDiskDxe.c"
 
@@ -12,7 +13,9 @@ static struct { EFI_HOB_GUID_TYPE Header; UINT64 Address; } Arg;
 static UINT64 Range[2];
 static UINT8 *Arena;
 static UINTN ArenaSize;
-static _Alignas(8) UINT32 FakeTree[10];
+static _Alignas(8) UINT32 Tree[10];
+static UINT32 *FakeTree = Tree;
+static UINT8 *Shim;
 static int Installed;
 
 VOID *EFIAPI CopyMem (VOID *To, CONST VOID *From, UINTN N) { return memcpy (To, From, N); }
@@ -33,7 +36,11 @@ VOID *EFIAPI GetFirstGuidHob (CONST EFI_GUID *Guid) { return &Arg; }
 EFI_STATUS EFIAPI LocateMemoryRegionByName (CHAR8 *Name, EFI_MEMORY_REGION_DESCRIPTOR *D) {
   D->MemoryType = EfiReservedMemoryType;
   if (!strcmp (Name, "LK DTB")) {
-    D->Address = (UINTN)FakeTree; D->Length = sizeof FakeTree;
+    D->Address = (UINTN)FakeTree; D->Length = sizeof Tree;
+  } else if (Shim && !strcmp (Name, "BootShim Source")) {
+    D->Address = (UINTN)Shim; D->Length = 0x201000;
+  } else if (Shim && !strcmp (Name, "Fileset FAT")) {
+    D->Address = 0x41800000; D->Length = 0x06000000;
   } else if (!strcmp (Name, "Incoming Initrd")) {
     D->Address = (UINTN)Arena; D->Length = ArenaSize;
   } else return EFI_NOT_FOUND;
@@ -44,6 +51,43 @@ static EFI_BOOT_SERVICES Services = { .InstallMultipleProtocolInterfaces = Insta
 EFI_BOOT_SERVICES *gBS = &Services;
 
 int main (int argc, char **argv) {
+  if (argc == 4 && !strcmp (argv[3], "fileset")) {
+    // Private process mappings only. Never replace existing mappings.
+    const int Flags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE;
+    const UINTN Bytes = 0x06000000;
+    UINT8 *Fat = mmap ((void *)0x41800000, Bytes, 3, Flags, -1, 0);
+    Shim = mmap ((void *)0x40000000, 4096, 3, Flags, -1, 0);
+    FakeTree = mmap ((void *)0x47c80000, 4096, 3, Flags, -1, 0);
+    CHECK ((UINTN)Fat == 0x41800000 && (UINTN)Shim == 0x40000000 && (UINTN)FakeTree == 0x47c80000);
+    FILE *Image = fopen (argv[2], "rb");
+    CHECK (Image && fread (Shim, 1, 4096, Image) == 4096 && fgetc (Image) == EOF);
+    fclose (Image);
+    FILE *Disk = fopen (argv[1], "rb");
+    CHECK (Disk && fread (Fat, 1, Bytes, Disk) == Bytes && fgetc (Disk) == EOF);
+    fclose (Disk);
+    Arena = (UINT8 *)0x66f00000;
+    ArenaSize = 0x07100000;
+    Arg.Header.Header.HobLength = sizeof Arg;
+    Arg.Address = (UINTN)FakeTree;
+    FakeTree[1] = Fdt32ToCpu (sizeof Tree);
+    Range[0] = Fdt64ToCpu ((UINTN)Arena);
+    Range[1] = Fdt64ToCpu ((UINTN)Arena + 0x3700000);
+    Shim[4080] ^= 1;
+    CHECK (RothkoRamDiskEntry (NULL, NULL) == EFI_COMPROMISED_DATA);
+    Shim[4080] ^= 1;
+    Fat[32] ^= 1;
+    CHECK (RothkoRamDiskEntry (NULL, NULL) == EFI_COMPROMISED_DATA && !Installed);
+    Fat[32] ^= 1;
+    CHECK (RothkoRamDiskEntry (NULL, NULL) == EFI_SUCCESS && Installed == 1);
+    CHECK (mBase == Fat && mMedia.ReadOnly && mMedia.LastBlock == Bytes / 512 - 1);
+    UINT8 Last[512];
+    CHECK (mIo.ReadBlocks (&mIo, 1, mMedia.LastBlock, 512, Last) == EFI_SUCCESS);
+    CHECK (!memcmp (Last, Fat + Bytes - 512, 512));
+    CHECK (mIo.ReadBlocks (&mIo, 1, mMedia.LastBlock + 1, 512, Last) == EFI_INVALID_PARAMETER);
+    CHECK (mIo.WriteBlocks (&mIo, 1, 0, 512, Last) == EFI_WRITE_PROTECTED);
+    puts ("PASS: 96 MiB read-only Image volume, tag, geometry, last sector and bounds");
+    return 0;
+  }
   const int Menu = argc == 3 && !strcmp (argv[2], "menu");
   const UINTN Prefix = Menu ? 41094836 : 55688480;
   const UINTN Volume = (Menu ? 1 : 40) * 1024 * 1024, Tail = Menu ? 512 : 2790449;
@@ -57,7 +101,7 @@ int main (int argc, char **argv) {
   fclose (File);
   Arg.Header.Header.HobLength = sizeof Arg;
   Arg.Address = (UINTN)FakeTree;
-  FakeTree[1] = Fdt32ToCpu (sizeof FakeTree);
+  FakeTree[1] = Fdt32ToCpu (sizeof Tree);
   Range[0] = Fdt64ToCpu ((UINTN)Arena);
   Range[1] = Fdt64ToCpu ((UINTN)Arena + ArenaSize + 1);
   CHECK (RothkoRamDiskEntry (NULL, NULL) == EFI_COMPROMISED_DATA);

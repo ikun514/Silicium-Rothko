@@ -9,7 +9,11 @@ RothkoImage:
   b     .Lentry
   .long 0
   .quad 0                          // Image offset from a 2 MiB aligned base
+#ifdef ROTHKO_FILESET
+  .quad 0x07800000                 // 24 MiB firmware area plus 96 MiB read-only FAT
+#else
   .quad 0x201000                   // one shim page and a 2 MiB firmware volume
+#endif
   .quad 0xa                        // same flags as the reference kernel
   .quad 0, 0, 0
   .ascii "ARM\x64"
@@ -86,4 +90,11 @@ RothkoImage:
 .Lreject:
   wfe
   b     .Lreject
+#ifdef ROTHKO_FILESET
+// Only the extended image advertises a payload. Keep Linux reserved fields zero.
+.org 4080, 0
+  .ascii "K70UFAT1"
+  .long 0x01800000
+  .long 0x06000000
+#endif
 .org 4096, 0

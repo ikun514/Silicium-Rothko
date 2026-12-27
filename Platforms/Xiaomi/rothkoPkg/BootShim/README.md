@@ -1,5 +1,26 @@
 # K70U offline Image handoff
 
+## Extended read-only volume
+
+For the fileset transport, compile RothkoImage.S with `-DROTHKO_FILESET`.
+Place the 2 MiB RELEASE FD immediately after the shim page, pad to 24 MiB
+with zeroes, then append exactly 96 MiB of FAT32 with label K70UTEST.
+The resulting 120 MiB Image ends at 0x47800000, before the DTB at
+0x47c80000. The ABI header advertises the full extent. A tag with the
+relative offset and size occupies the last 16 bytes of the shim page.
+The FD, stack and DXE heap reuse space below the volume. The platform
+reserves [0x41800000, 0x47800000) and the driver exposes only that volume
+as read-only Block I/O for the extended Image. No storage controller is
+needed. The short Image retains initrd discovery.
+
+Build AndroidHarness.c as described in the platform README and pass
+`volume-96.test.fat fileset-shim.bin fileset`. On K70U the Android process
+used private anonymous mappings and rejected a bad tag, bad size, an
+out-of-bounds read and a write. It read sector 196607. This does not
+establish that the loader accepts a 120 MiB decompressed Image.
+
+## Original short Image
+
 Build these inputs separately from the firmware FD. The original shared
 BootShim uses the absolute FD base as the Linux Image text offset. The
 [arm64 boot protocol](https://docs.kernel.org/arch/arm64/booting.html)

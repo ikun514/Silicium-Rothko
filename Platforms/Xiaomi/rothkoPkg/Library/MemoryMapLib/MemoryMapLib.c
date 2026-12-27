@@ -23,7 +23,11 @@ STATIC EFI_MEMORY_REGION_DESCRIPTOR gMemoryDescriptor[] = {
   {"UEFI Stack",      0x40600000, 0x00040000, AddMem, SYS_MEM, SYS_MEM_TESTED, BsData, WRITE_BACK_XN},
   {"Free Low B",      0x40640000, 0x00040000, AddMem, SYS_MEM, SYS_MEM_TESTED, Conv,   WRITE_BACK_XN},
   {"DXE Heap",        0x40680000, 0x01000000, AddMem, SYS_MEM, SYS_MEM_TESTED, Conv,   WRITE_BACK_XN},
-  {"Free Low C",      0x41680000, 0x06600000, AddMem, SYS_MEM, SYS_MEM_TESTED, Conv,   WRITE_BACK_XN},
+  {"Free Low C",      0x41680000, 0x00180000, AddMem, SYS_MEM, SYS_MEM_TESTED, Conv,   WRITE_BACK_XN},
+  // The optional extended Image carries a 96 MiB volume after the DXE heap.
+  // Never let DXE reclaim or clear the volume before DarwinBoot reads it.
+  {"Fileset FAT",     0x41800000, 0x06000000, AddMem, MEM_RES, SYS_MEM_TESTED, Reserv, WRITE_BACK_XN},
+  {"Free Low D",      0x47800000, 0x00480000, AddMem, SYS_MEM, SYS_MEM_TESTED, Conv,   WRITE_BACK_XN},
   // [k70u-fix 2026-11-02] Renamed to the name RothkoDisplayDxe looks up
   // ("LK DTB"), and made reserved: LK hands the live device tree over in x0
   // and the driver reads it, so GCD must not hand this range out. The old

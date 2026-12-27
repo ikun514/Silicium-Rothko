@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
-// K70U lab driver. Publish only the test FAT slice from the live FDT initrd.
+// Publish the extended Image volume or a bounded slice of the FDT initrd.
 #include <PiDxe.h>
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
@@ -91,7 +91,7 @@ ReadAddress (CONST VOID *Fdt, INT32 Chosen, CONST CHAR8 *Name, UINT64 *Address)
 EFI_STATUS EFIAPI
 RothkoRamDiskEntry (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
 {
-  EFI_MEMORY_REGION_DESCRIPTOR Dtb, Initrd;
+  EFI_MEMORY_REGION_DESCRIPTOR Dtb, Initrd, Source, Fat;
   EFI_HOB_GUID_TYPE *Hob;
   EFI_HANDLE Handle = NULL;
   UINT64 Address, Start, End;
@@ -124,11 +124,31 @@ RothkoRamDiskEntry (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
       ((Start < Address + Total) && (Address < End))) {
     return EFI_COMPROMISED_DATA;
   }
-  if (!RothkoFindSlice ((CONST UINT8 *)(UINTN)Start, (UINTN)(End - Start), &Offset, &mLength)) {
-    DEBUG ((DEBUG_ERROR, "ROTHKO: no unique K70U lab volume in initrd\n"));
-    return EFI_NOT_FOUND;
+  if (!EFI_ERROR (LocateMemoryRegionByName ("BootShim Source", &Source)) &&
+      (Source.Address == 0x40000000) && (Source.Length >= 4096) &&
+      (ReadUnaligned64 ((CONST UINT64 *)(UINTN)(Source.Address + 16)) == 0x07800000)) {
+    CONST UINT8 *Tag = (CONST UINT8 *)(UINTN)(Source.Address + 4080);
+    if ((CompareMem (Tag, "K70UFAT1", 8) != 0) ||
+        (Le32 (Tag + 8) != 0x01800000) || (Le32 (Tag + 12) != 0x06000000) ||
+        EFI_ERROR (LocateMemoryRegionByName ("Fileset FAT", &Fat)) ||
+        (Fat.MemoryType != EfiReservedMemoryType) || (Fat.Address != 0x41800000) ||
+        (Fat.Length != 0x06000000) || (Fat.Address + Fat.Length > Dtb.Address) ||
+        (Fat.Address + Fat.Length > Start)) {
+      return EFI_COMPROMISED_DATA;
+    }
+    mBase = (CONST UINT8 *)(UINTN)Fat.Address;
+    mLength = RothkoVolumeSize (mBase, Fat.Length);
+    if (mLength != Fat.Length) {
+      return EFI_COMPROMISED_DATA;
+    }
+    Offset = Fat.Address - Source.Address;
+  } else {
+    if (!RothkoFindSlice ((CONST UINT8 *)(UINTN)Start, (UINTN)(End - Start), &Offset, &mLength)) {
+      DEBUG ((DEBUG_ERROR, "ROTHKO: no unique K70U lab volume in initrd\n"));
+      return EFI_NOT_FOUND;
+    }
+    mBase = (CONST UINT8 *)(UINTN)(Start + Offset);
   }
-  mBase = (CONST UINT8 *)(UINTN)(Start + Offset);
   mMedia.MediaId = 1;
   mMedia.MediaPresent = TRUE;
   mMedia.ReadOnly = TRUE;
