@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Emulate the db63110 handoff through the first C instruction of SEC."""
+"""Emulate the shim and RELEASE FD through the first GIC read. No FAT or MMIO model."""
 import argparse
 from pathlib import Path
 import struct
@@ -103,8 +103,17 @@ def reach_gic(cpu):
 
 
 def check(image, tree):
+    # Only shim+FD execute in this test. The extended Image's volume is
+    # outside the emulated heap, and DXE never reaches the disk driver here.
+    extent = len(image)
+    if image[4080:4088] == b"K70UFAT1":
+        offset, size = struct.unpack_from("<II", image, 4088)
+        require((offset, size) == (24 << 20, 96 << 20), "bad extended Image bounds")
+        extent = offset + size
+        require(BASE + extent <= DT, "extended Image overlaps the live DTB")
+        print("Extended Image header checked. FAT tail not emulated.")
     require(len(image) == SIZE + PAGE and image[56:60] == b"ARMd"
-            and struct.unpack_from("<3Q", image, 8) == (0, len(image), 10), "Image header")
+            and struct.unpack_from("<3Q", image, 8) == (0, extent, 10), "Image header")
     reject = image[:PAGE].index(bytes.fromhex("5f2003d5"))
     for case, load, addr in (("misplaced", FD, DT), ("unaligned", BASE, DT + 1),
                              ("below", BASE, FD), ("overrun", BASE, DT + 0x400000 - 40),
