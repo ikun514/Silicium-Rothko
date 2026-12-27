@@ -2,5 +2,5 @@
 [Components]
   UniXNUPkg/Application/UniXNU/UniXNU.inf
   UniXNUPkg/Driver/UniXNUDxe/UniXNUDxe.inf
-  UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.inf
-  UniXNUPkg/Driver/DarwinBoot/DarwinBoot.inf
+  rothkoPkg/Drivers/RothkoRamDiskDxe/RothkoRamDiskDxe.inf
+  DarwinBootPkg/Driver/DarwinBoot.inf

@@ -1,5 +1,45 @@
 # Rothko UEFI Platform
 
+## K70U iPhone build branch
+
+Experimental firmware for [K70U-UniXNU-Port](https://github.com/ikun514/K70U-UniXNU-Port).
+Use sibling checkout `../UniXNU` at UniXNU/UniXNU revision
+`988d8affbe863b62a4101cef5164b8acfd1e555e` with `drivers/DarwinBoot` at
+`e27fa7b0708023282b7bc9850e2b913efe96b51c`. The device repository holds
+the iPhone profile separately. This target omits the UFS stack and the
+24 GiB high memory extension. The older upstream notes below describe
+a different configuration.
+
+Do not flash this build. Only test the read-only slice driver in isolation.
+Real initrd bounds, memory reservations and framebuffer placement are unknown.
+Early firmware can write to fixed pstore and display addresses. Never write
+or erase LK on either slot, directly or indirectly.
+
+### Isolated build with Zig 0.13
+
+From the firmware repository root with Mu_Basecore at the recorded gitlink
+
+```sh
+d=Platforms/Xiaomi/rothkoPkg/Drivers/RothkoRamDiskDxe
+inc="-IMu_Basecore/MdePkg/Include -IMu_Basecore/MdePkg/Include/AArch64 -ISilicon/Silicium/SiliciumPkg/Include"
+zig cc -target aarch64-freestanding-none -ffreestanding -fshort-wchar \
+  -fno-stack-protector -fno-builtin -D__EDKII__ -DMDEPKG_NDEBUG \
+  -Wall -Werror -Oz $inc -c "$d/RothkoRamDiskDxe.c" -o /tmp/rothko.o
+zig cc -target aarch64-linux-musl -static -fno-lto -fshort-wchar \
+  -DMDEPKG_NDEBUG -Wall -Werror -O2 -s $inc "$d/Test/AndroidHarness.c" \
+  -o /tmp/rothko-dxe-check
+```
+
+Run the second program under Android with a single argument pointing to
+the local 40 MiB K70UTEST fixture. It wraps the volume in dummy bytes,
+supplies synthetic HOB, FDT and boot services and invokes the actual entry
+and Block I/O callbacks. The K70U process found 81,920 sectors at offset
+55,688,480 and rejected ambiguous, truncated and out-of-range input and writes.
+This does not establish real firmware dispatch or an XNU boot.
+
+## Upstream notes
+
+
 Device platform for the Xiaomi Redmi K70 Ultra (`rothko`, MT6989).
 
 `DeviceBuild.py` exposes this package to `stuart` and adds the sibling
