@@ -181,8 +181,10 @@ SecMain (VOID)
   CheckHobList ();
 
   // Run Library Cconstructors
+#ifndef MDEPKG_NDEBUG
   DEBUG ((EFI_D_WARN, "SEC: constructor debug\n"));
   BaseDebugLibSerialPortConstructor ();
+#endif
   DEBUG ((EFI_D_WARN, "SEC: constructor guided-section\n"));
   ExtractGuidedSectionLibConstructor ();
   DEBUG ((EFI_D_WARN, "SEC: constructor mmu\n"));
@@ -235,8 +237,10 @@ SecEntry (VOID)
   // Enable new Exception Vector Table
   ArmWriteVBar ((UINTN)SecVectorTable);
 
+#ifndef MDEPKG_NDEBUG
   // Record entry before platform, framebuffer and MMU initialization can stall.
   PstoreLogBegin ();
+#endif
 
   // Enter Main SEC Function
   SecMain ();
