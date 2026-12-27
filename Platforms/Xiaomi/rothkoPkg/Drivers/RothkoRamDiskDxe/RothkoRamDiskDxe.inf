@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+[Defines]
+  INF_VERSION    = 0x0001001B
+  BASE_NAME      = RothkoRamDiskDxe
+  FILE_GUID      = 27B5F6FD-07F9-4ED1-8738-57762E02C283
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 0.1
+  ENTRY_POINT    = RothkoRamDiskEntry
+
+[Sources]
+  RothkoRamDiskDxe.c
+  RothkoSlice.h
+
+[Packages]
+  MdePkg/MdePkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  FdtLib
+  HobLib
+  MemoryMapHelperLib
+
+[Guids]
+  gSiliciumEntryArgHobGuid
+
+[Protocols]
+  gEfiBlockIoProtocolGuid     ## PRODUCES
+  gEfiDevicePathProtocolGuid  ## PRODUCES
+
+[Depex]
+  TRUE
