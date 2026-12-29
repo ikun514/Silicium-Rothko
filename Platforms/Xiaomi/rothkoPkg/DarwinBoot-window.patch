@@ -1,0 +1,93 @@
+diff --git a/DarwinBootPkg/Driver/DarwinBoot.c b/DarwinBootPkg/Driver/DarwinBoot.c
+index 7cee41f..c4ca898 100644
+--- a/DarwinBootPkg/Driver/DarwinBoot.c
++++ b/DarwinBootPkg/Driver/DarwinBoot.c
+@@ -560,6 +560,40 @@ DiagDraw (CONST CHAR16 *Text, UINTN Row)
+   }
+ }
+ 
++// The same GetMap and RunEnd as AllocateWindow. Record the raw maximum
++// and the maximum after the actual kernel's block offset, without allocating.
++STATIC
++EFI_STATUS
++RothkoMeasure (KERNEL *Kernel, UINT8 *Report)
++{
++  EFI_MEMORY_DESCRIPTOR *Map = NULL;
++  EFI_MEMORY_DESCRIPTOR *D;
++  EFI_STATUS Status;
++  UINTN Capacity = 0, Size, Key, Stride, Offset;
++  UINT64 Best = 0, Base = 0, Aligned = 0, End, Candidate;
++
++  Status = GetMap (&Map, &Capacity, &Size, &Key, &Stride);
++  if (!EFI_ERROR (Status)) {
++    for (Offset = 0; Offset + Stride <= Size; Offset += Stride) {
++      D = (EFI_MEMORY_DESCRIPTOR *)((UINT8 *)Map + Offset);
++      if (D->Type != EfiConventionalMemory || D->NumberOfPages == 0) { continue; }
++      End = RunEnd (Map, Size, Stride, D->PhysicalStart,
++                    D->PhysicalStart + EFI_PAGES_TO_SIZE (D->NumberOfPages));
++      if (End - D->PhysicalStart > Best) {
++        Best = End - D->PhysicalStart;
++        Base = D->PhysicalStart;
++      }
++      Candidate = ALIGN_VALUE (D->PhysicalStart, BLOCK_SIZE) + (Kernel->Base & (BLOCK_SIZE - 1));
++      if (End > Candidate && End - Candidate > Aligned) { Aligned = End - Candidate; }
++    }
++    WriteUnaligned64 ((UINT64 *)Report, Base);
++    WriteUnaligned64 ((UINT64 *)(Report + 8), Best);
++    WriteUnaligned64 ((UINT64 *)(Report + 16), Aligned);
++  }
++  if (Map) { FreePool (Map); }
++  return Status;
++}
++
+ STATIC
+ EFI_STATUS
+ AllocateWindow (KERNEL *Kernel, UINT64 WindowSize, EFI_PHYSICAL_ADDRESS *Address)
+@@ -1166,6 +1200,32 @@ Boot (
+   } else {
+     UINT64  ConfigWindowSize;
+ 
++    // Require the explicit 12 GiB K70U profile. Its fixed report follows
++    // the validated empty exclusion table in /chosen.
++    STATIC EFI_GUID Guid = {0x373bb461, 0x3c38, 0x4179, {0xa2,0x85,0xab,0x25,0xd6,0x4a,0xbe,0x50}};
++    STATIC CONST CHAR8 Name[32] = "rothko-map";
++    EFI_STATUS (EFIAPI *Publish)(VOID);
++    UINT8 *Report;
++    if (WindowFloor != 0x16c000000ULL || WindowSize != 0xa0000000ULL ||
++        ExcludedCapacity != 3 || TreeSize - ExcludedOffset < 48 + 36 + 40 ||
++        !DarwinBootArgDisabled (CommandLine, "window-auto=0")) {
++      Status = EFI_UNSUPPORTED;
++      goto Fail;
++    }
++    Report = (UINT8 *)Tree + ExcludedOffset + 48;
++    if (CompareMem (Report, Name, 32) != 0 || ReadUnaligned32 ((UINT32 *)(Report + 32)) != 40 ||
++        !IsZeroBuffer (Report + 36, 40)) {
++      Status = EFI_COMPROMISED_DATA;
++      goto Fail;
++    }
++    Report += 36;
++    Status = RothkoMeasure (&Kernel, Report);
++    if (EFI_ERROR (Status)) { goto Fail; }
++    Status = gBS->LocateProtocol (&Guid, NULL, (VOID **)&Publish);
++    if (EFI_ERROR (Status)) { goto Fail; }
++    Status = Publish ();
++    if (EFI_ERROR (Status)) { goto Fail; }
++
+     ConfigWindowSize = WindowSize;
+     if (!DarwinBootArgDisabled (CommandLine, "window-auto=0")) {
+       EFI_MEMORY_DESCRIPTOR  *AutoMap;
+@@ -1213,6 +1273,14 @@ Boot (
+       Status = AllocateSpan (&Kernel, WindowSize, WindowFloor, HeadSize, &Address);
+     }
+     Allocated = HeadSize;
++    if (!EFI_ERROR (Status)) {
++      if (Address < WindowFloor || Address > WindowFloor + BLOCK_SIZE) {
++        Status = EFI_COMPROMISED_DATA;
++        goto Fail;
++      }
++      WriteUnaligned64 ((UINT64 *)(Report + 24), Address);
++      WriteUnaligned64 ((UINT64 *)(Report + 32), WindowSize);
++    }
+   }
+   if (EFI_ERROR (Status)) { goto Fail; }
+   PlaceImage (Address, &Kernel, TreeSize, RamdiskBytes, TrustCacheSize, AddonSize, PolicySize, &Layout);

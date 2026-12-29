@@ -174,3 +174,25 @@ python3 Platforms/Xiaomi/rothkoPkg/DeviceBuild.py \
 
 See the repository root README for submodule setup, the matching
 `UniXNU-rothko` package layout and the current verification boundary.
+
+### F46a opt-in high window (12 GiB test unit)
+
+The read-only volume driver exposes a private callback. Only the matching
+loader invokes it after the inputs are read. Apply the board overlay once
+to the clean DarwinBoot gitlink above from the firmware checkout before
+the RELEASE build.
+
+```sh
+git -C ../UniXNU/drivers/DarwinBoot apply "$PWD/Platforms/Xiaomi/rothkoPkg/DarwinBoot-window.patch"
+```
+
+The normal contiguous request keeps the old path. For a span, require
+window-auto=0, floor 0x16c000000, size 0xa0000000, three exclusion slots
+and an adjacent blank 40-byte rothko-map. Its five little-endian u64s
+carry the original largest run base and length, largest aligned capacity,
+selected base and span. Only the final exclusion table after EBS describes
+holes. The 12 GiB FDT must have an empty reserve map, the expected memory
+node and DRAMC reservation, and no assigned reserved-memory overlap.
+Only two independently checked GCD gaps become WB system RAM. The
+24 GiB RothkoHighMemDxe remains omitted. Do not use other capacities or
+enable outside-window adoption with this profile.

@@ -9,6 +9,7 @@
 
 [Sources]
   RothkoRamDiskDxe.c
+  RothkoWindow.h
   RothkoSlice.h
   RothkoSparse.h
 
@@ -22,6 +23,7 @@
   BaseLib
   BaseMemoryLib
   DebugLib
+  DxeServicesTableLib
   FdtLib
   HobLib
   MemoryMapHelperLib
@@ -30,6 +32,7 @@
   gSiliciumEntryArgHobGuid
 
 [Protocols]
+  gEfiCpuArchProtocolGuid    ## CONSUMES
   gEfiBlockIoProtocolGuid     ## PRODUCES
   gEfiDevicePathProtocolGuid  ## PRODUCES
 

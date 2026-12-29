@@ -10,6 +10,7 @@
 #include <Library/UefiBootServicesTableLib.h>
 #include <Protocol/BlockIo.h>
 #include <Protocol/DevicePath.h>
+#include "RothkoWindow.h"
 #include "RothkoSlice.h"
 #include "RothkoSparse.h"
 
@@ -163,6 +164,7 @@ RothkoRamDiskEntry (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
     }
     mBase = (CONST UINT8 *)(UINTN)(Start + Offset);
   }
+  mLiveFdt = Fdt;
   mMedia.MediaId = 1;
   mMedia.MediaPresent = TRUE;
   mMedia.ReadOnly = TRUE;
@@ -171,5 +173,6 @@ RothkoRamDiskEntry (IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
   mMedia.LastBlock = mLength / ROTHKO_SECTOR - 1;
   DEBUG ((DEBUG_INFO, "ROTHKO: read-only FAT at +0x%lx, bytes 0x%lx\n", Offset, mLength));
   return gBS->InstallMultipleProtocolInterfaces (
-                &Handle, &gEfiDevicePathProtocolGuid, &mPath, &gEfiBlockIoProtocolGuid, &mIo, NULL);
+                &Handle, &gEfiDevicePathProtocolGuid, &mPath, &gEfiBlockIoProtocolGuid, &mIo,
+                &mWindowGuid, (VOID *)PublishBanks, NULL);
 }
