@@ -198,7 +198,8 @@ Require the live LK mblock_info free list to cover [0x16c000000,0x1be000000)
 on rank 0 and [0x1c2000000,0x274000000) on rank 1. Check alloc-ranges
 for dynamic reservations too. The 4160 MiB window ends below 0x274000000.
 Reject any EBS map except a single 64 MiB hole at 0x1be000000.
-The expected XNU limit is 4096 MiB. Use aa80428 for the experimental 6208 MiB span and ae66897 for 2816 MiB. Verify the
+F46bu verified 4096 MiB under XNU using 13bc5be. Use aa80428 for the
+6208 MiB span and ae66897 for 2816 MiB. Verify the
 final EFISPAN, EFIHOLE and MEMORY records on the target. Keep e759131
 for payloads that request the prior 2560 MiB profile.
 The 24 GiB RothkoHighMemDxe remains omitted. Do not use other capacities or
@@ -211,3 +212,24 @@ GCD preflight and mapping attempts (1/2), publication (G), head allocation
 to the entry stub (X). A mark precedes the indicated operation for P, 1,
 2 and X. No mark is appended after an XNU start, to a wrapped log or
 when more than 4096 bytes are already present.
+
+#### Checking a RELEASE build
+
+Use a clean RELEASE_CLANGDWARF output directory when switching window
+profiles. Two incremental builds retained the previous RothkoRamDiskDxe
+even though DarwinBoot changed. The FD name alone cannot establish which
+publisher was linked. The port repository's scripts/entry/check_window_image.py
+checks the LZMA section, each driver FFS GUID, the shared protocol GUID
+and the publisher's mblock_info marker for the 4160 and 6208 MiB profiles.
+
+From this board directory, run the following on a little-endian host.
+
+```sh
+python3 Drivers/RothkoRamDiskDxe/Test/test_window.py clang
+```
+
+The fixture runs PublishBanks from RothkoWindow.h against synthetic LK
+properties and mocked EFI services. It verifies both GCD checks precede
+any mapping, the WB mapping precedes publication, and short, overlapping,
+wrong-rank or wrapping extents fail before memory is published. It cannot
+test page table construction or the final map at ExitBootServices.
