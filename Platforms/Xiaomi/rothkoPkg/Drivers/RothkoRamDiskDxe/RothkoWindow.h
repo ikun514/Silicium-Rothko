@@ -5,14 +5,14 @@
 #include <Library/DxeServicesTableLib.h>
 #include <Protocol/Cpu.h>
 
-STATIC EFI_GUID mWindowGuid = {0x373bb461, 0x3c38, 0x4179, {0xa2,0x85,0xab,0x25,0xd6,0x4a,0xbe,0x50}};
+STATIC EFI_GUID mWindowGuid = {0x373bb462, 0x3c38, 0x4179, {0xa2,0x85,0xab,0x25,0xd6,0x4a,0xbe,0x50}};
 STATIC CONST UINT8 *mLiveFdt;
 
 // Subsets of System RAM on the 12 GiB K70U. Leave 32 MiB on either
 // side of the rank boundary, including the DRAMC reservation below it.
 STATIC CONST UINT64 mBanks[][2] = {
   { 0x16c000000ULL, 0x1be000000ULL },
-  { 0x1c2000000ULL, 0x2f4000000ULL }
+  { 0x1c2000000ULL, 0x274000000ULL }
 };
 
 STATIC UINT64 Be64 (CONST UINT8 *P)
@@ -54,7 +54,7 @@ STATIC BOOLEAN MblocksCoverBanks (INT32 Node)
   return Bank == ARRAY_SIZE (mBanks);
 }
 
-STATIC BOOLEAN BanksSafe (VOID)
+STATIC BOOLEAN BanksSafe (VOID (*Mark)(CHAR8))
 {
   INT32 Node, Parent, Len;
   UINTN I;
@@ -68,6 +68,7 @@ STATIC BOOLEAN BanksSafe (VOID)
   }
   Node = FdtPathOffset (mLiveFdt, "/memory@40000000");
   if (Node < 0 || !MblocksCoverBanks (Node)) { return FALSE; }
+  Mark ('M');
   Reg = FdtGetProp (mLiveFdt, Node, "reg", &Len);
   if (!Reg || Len != 16 || Be64 (Reg) != 0x40000000 || Be64 (Reg + 8) != 0x300000000ULL) {
     return FALSE;
@@ -95,7 +96,7 @@ STATIC BOOLEAN BanksSafe (VOID)
   return Rank && Node == -FDT_ERR_NOTFOUND;
 }
 
-STATIC EFI_STATUS EFIAPI PublishBanks (VOID)
+STATIC EFI_STATUS EFIAPI PublishBanks (VOID (*Mark)(CHAR8))
 {
   EFI_CPU_ARCH_PROTOCOL *Cpu;
   EFI_GCD_MEMORY_SPACE_DESCRIPTOR D;
@@ -103,7 +104,8 @@ STATIC EFI_STATUS EFIAPI PublishBanks (VOID)
   UINTN I;
   UINT64 Base, Size;
 
-  if (!BanksSafe ()) { return EFI_SECURITY_VIOLATION; }
+  if (!BanksSafe (Mark)) { return EFI_SECURITY_VIOLATION; }
+  Mark ('F');
   Status = gBS->LocateProtocol (&gEfiCpuArchProtocolGuid, NULL, (VOID **)&Cpu);
   if (EFI_ERROR (Status)) { return Status; }
   for (I = 0; I < ARRAY_SIZE (mBanks); ++I) {
@@ -117,6 +119,7 @@ STATIC EFI_STATUS EFIAPI PublishBanks (VOID)
   for (I = 0; I < ARRAY_SIZE (mBanks); ++I) {
     Base = mBanks[I][0];
     Size = mBanks[I][1] - Base;
+    Mark (I ? '2' : '1');
     // Map before publishing any allocatable pages to DXE.
     Status = Cpu->SetMemoryAttributes (Cpu, Base, Size, EFI_MEMORY_WB);
     if (EFI_ERROR (Status)) { return Status; }
