@@ -175,7 +175,7 @@ python3 Platforms/Xiaomi/rothkoPkg/DeviceBuild.py \
 See the repository root README for submodule setup, the matching
 `UniXNU-rothko` package layout and the current verification boundary.
 
-### F46bs opt-in high window (12 GiB test unit)
+### F46bx opt-in high window (12 GiB test unit)
 
 The read-only volume driver exposes a private callback. Only the matching
 loader invokes it after the inputs are read. Apply the board overlay once
@@ -187,17 +187,21 @@ git -C ../UniXNU/drivers/DarwinBoot apply "$PWD/Platforms/Xiaomi/rothkoPkg/Darwi
 ```
 
 The normal contiguous request keeps the old path. For a span, require
-window-auto=0, floor 0x16c000000, size 0x104000000, three exclusion slots
+window-auto=0, floor 0x144000000, size 0x1e4000000, three exclusion slots
 and an adjacent blank 40-byte rothko-map. Its five little-endian u64s
 carry the original largest run base and length, largest aligned capacity,
 selected base and span. Only the final exclusion table after EBS describes
 holes. The 12 GiB FDT must have an empty reserve map, the expected memory
 node and DRAMC reservation, and no assigned reserved-memory overlap.
 Only two independently checked GCD gaps become WB system RAM.
-Require the live LK mblock_info free list to cover [0x16c000000,0x1be000000)
-on rank 0 and [0x1c2000000,0x274000000) on rank 1. Check alloc-ranges
-for dynamic reservations too. The 4160 MiB window ends below 0x274000000.
+Require the live LK mblock_info free list to cover [0x144000000,0x1be000000)
+on rank 0 and [0x1c2000000,0x32a000000) on rank 1. Check alloc-ranges
+for dynamic reservations too. The 7744 MiB window ends at or below 0x32a000000.
 Reject any EBS map except a single 64 MiB hole at 0x1be000000.
+F46bx targets 7680 MiB usable on this 12 GiB unit. The lower edge is
+64 MiB above the highest observed dynamic pool limit (0x140000000).
+The upper limit is below the first nested reservation (0x32d310000).
+Recheck /proc/iomem and LK properties before using this profile.
 F46bu verified 4096 MiB under XNU using 13bc5be. Use aa80428 for the
 6208 MiB span and ae66897 for 2816 MiB. Verify the
 final EFISPAN, EFIHOLE and MEMORY records on the target. Keep e759131
@@ -220,7 +224,7 @@ profiles. Two incremental builds retained the previous RothkoRamDiskDxe
 even though DarwinBoot changed. The FD name alone cannot establish which
 publisher was linked. The port repository's scripts/entry/check_window_image.py
 checks the LZMA section, each driver FFS GUID, the shared protocol GUID
-and the publisher's mblock_info marker for the 4160 and 6208 MiB profiles.
+and the publisher's mblock_info marker for the 4160, 6208 and 7744 MiB profiles.
 
 From this board directory, run the following on a little-endian host.
 

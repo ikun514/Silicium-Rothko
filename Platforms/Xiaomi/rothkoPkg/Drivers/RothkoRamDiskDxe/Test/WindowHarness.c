@@ -117,9 +117,9 @@ static void Mark(CHAR8 stage) {
 }
 
 int main(void) {
-  assert(mWindowGuid.id==0x373bb462);
-  assert(mBanks[0][0]==0x16c000000ULL && mBanks[0][1]==0x1be000000ULL);
-  assert(mBanks[1][0]==0x1c2000000ULL && mBanks[1][1]==0x274000000ULL);
+  assert(mWindowGuid.id==0x373bb463);
+  assert(mBanks[0][0]==0x144000000ULL && mBanks[0][1]==0x1be000000ULL);
+  assert(mBanks[1][0]==0x1c2000000ULL && mBanks[1][1]==0x32a000000ULL);
   mLiveFdt=(UINT8 *)&cells;
   for (scenario=0; scenario<=14; ++scenario) {
     queries=changes=marks=0;

@@ -1,5 +1,5 @@
 diff --git a/DarwinBootPkg/Driver/DarwinBoot.c b/DarwinBootPkg/Driver/DarwinBoot.c
-index 7cee41f..5fb5f2d 100644
+index 7cee41f..f10c126 100644
 --- a/DarwinBootPkg/Driver/DarwinBoot.c
 +++ b/DarwinBootPkg/Driver/DarwinBoot.c
 @@ -561,4 +561,62 @@ DiagDraw (CONST CHAR16 *Text, UINTN Row)
@@ -82,11 +82,11 @@ index 7cee41f..5fb5f2d 100644
  
 +    // Require the explicit 12 GiB K70U profile. Its fixed report follows
 +    // the validated empty exclusion table in /chosen.
-+    STATIC EFI_GUID Guid = {0x373bb462, 0x3c38, 0x4179, {0xa2,0x85,0xab,0x25,0xd6,0x4a,0xbe,0x50}};
++    STATIC EFI_GUID Guid = {0x373bb463, 0x3c38, 0x4179, {0xa2,0x85,0xab,0x25,0xd6,0x4a,0xbe,0x50}};
 +    STATIC CONST CHAR8 Name[32] = "rothko-map";
 +    EFI_STATUS (EFIAPI *Publish)(VOID (*Mark)(CHAR8));
 +    UINT8 *Report;
-+    if (WindowFloor != 0x16c000000ULL || WindowSize != 0x104000000ULL ||
++    if (WindowFloor != 0x144000000ULL || WindowSize != 0x1e4000000ULL ||
 +        ExcludedCapacity != 3 || TreeSize - ExcludedOffset < 48 + 36 + 40 ||
 +        !DarwinBootArgDisabled (CommandLine, "window-auto=0")) {
 +      Status = EFI_UNSUPPORTED;
@@ -115,7 +115,7 @@ index 7cee41f..5fb5f2d 100644
      Allocated = HeadSize;
 +    if (!EFI_ERROR (Status)) {
 +      if (Address < WindowFloor || Address > WindowFloor + BLOCK_SIZE ||
-+          Address > 0x274000000ULL - WindowSize) {
++          Address > 0x32a000000ULL - WindowSize) {
 +        Status = EFI_COMPROMISED_DATA;
 +        goto Fail;
 +      }

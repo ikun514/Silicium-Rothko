@@ -5,14 +5,14 @@
 #include <Library/DxeServicesTableLib.h>
 #include <Protocol/Cpu.h>
 
-STATIC EFI_GUID mWindowGuid = {0x373bb462, 0x3c38, 0x4179, {0xa2,0x85,0xab,0x25,0xd6,0x4a,0xbe,0x50}};
+STATIC EFI_GUID mWindowGuid = {0x373bb463, 0x3c38, 0x4179, {0xa2,0x85,0xab,0x25,0xd6,0x4a,0xbe,0x50}};
 STATIC CONST UINT8 *mLiveFdt;
 
 // Subsets of System RAM on the 12 GiB K70U. Leave 32 MiB on either
 // side of the rank boundary, including the DRAMC reservation below it.
 STATIC CONST UINT64 mBanks[][2] = {
-  { 0x16c000000ULL, 0x1be000000ULL },
-  { 0x1c2000000ULL, 0x274000000ULL }
+  { 0x144000000ULL, 0x1be000000ULL },
+  { 0x1c2000000ULL, 0x32a000000ULL }
 };
 
 STATIC UINT64 Be64 (CONST UINT8 *P)
