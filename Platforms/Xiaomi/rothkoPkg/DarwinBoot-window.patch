@@ -43,7 +43,19 @@ index 7cee41f..c4ca898 100644
  STATIC
  EFI_STATUS
  AllocateWindow (KERNEL *Kernel, UINT64 WindowSize, EFI_PHYSICAL_ADDRESS *Address)
-@@ -1166,6 +1200,32 @@ Boot (
+@@ -729,5 +763,11 @@ DescribeWindow (
+   if (DarwinRunEnd (Map, MapSize, Stride, FALSE, Address, Address + HeadSize) != Address + HeadSize) { return FALSE; }
+   *Count = DarwinWindowExclusions (Map, MapSize, Stride, Address, WindowSize, Table, Capacity, &Excluded);
++  // Validate both the diagnostic map and the last map used for EBS.
++  if (*Count != 1 || Excluded != 0x4000000ULL ||
++      DarwinRangeBase (Table, 0) != 0x1be000000ULL ||
++      DarwinRangeSize (Table, 0) != Excluded) {
++    return FALSE;
++  }
+   Args->MemorySizeActual = WindowSize - Excluded;
+   return TRUE;
+ }
+@@ -1166,6 +1206,32 @@ Boot (
    } else {
      UINT64  ConfigWindowSize;
  
@@ -53,7 +65,7 @@ index 7cee41f..c4ca898 100644
 +    STATIC CONST CHAR8 Name[32] = "rothko-map";
 +    EFI_STATUS (EFIAPI *Publish)(VOID);
 +    UINT8 *Report;
-+    if (WindowFloor != 0x16c000000ULL || WindowSize != 0xb0000000ULL ||
++    if (WindowFloor != 0x16c000000ULL || WindowSize != 0x184000000ULL ||
 +        ExcludedCapacity != 3 || TreeSize - ExcludedOffset < 48 + 36 + 40 ||
 +        !DarwinBootArgDisabled (CommandLine, "window-auto=0")) {
 +      Status = EFI_UNSUPPORTED;
@@ -76,13 +88,13 @@ index 7cee41f..c4ca898 100644
      ConfigWindowSize = WindowSize;
      if (!DarwinBootArgDisabled (CommandLine, "window-auto=0")) {
        EFI_MEMORY_DESCRIPTOR  *AutoMap;
-@@ -1213,6 +1273,15 @@ Boot (
+@@ -1213,6 +1279,15 @@ Boot (
        Status = AllocateSpan (&Kernel, WindowSize, WindowFloor, HeadSize, &Address);
      }
      Allocated = HeadSize;
 +    if (!EFI_ERROR (Status)) {
 +      if (Address < WindowFloor || Address > WindowFloor + BLOCK_SIZE ||
-+          Address > 0x220000000ULL - WindowSize) {
++          Address > 0x2f4000000ULL - WindowSize) {
 +        Status = EFI_COMPROMISED_DATA;
 +        goto Fail;
 +      }

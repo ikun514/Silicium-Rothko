@@ -12,7 +12,7 @@ STATIC CONST UINT8 *mLiveFdt;
 // side of the rank boundary, including the DRAMC reservation below it.
 STATIC CONST UINT64 mBanks[][2] = {
   { 0x16c000000ULL, 0x1be000000ULL },
-  { 0x1c2000000ULL, 0x220000000ULL }
+  { 0x1c2000000ULL, 0x2f4000000ULL }
 };
 
 STATIC UINT64 Be64 (CONST UINT8 *P)
@@ -25,6 +25,33 @@ STATIC BOOLEAN TwoCells (INT32 Node, CONST CHAR8 *Key)
   INT32 Len;
   CONST UINT32 *Data = FdtGetProp (mLiveFdt, Node, Key, &Len);
   return Data != NULL && Len == 4 && Fdt32ToCpu (*Data) == 2;
+}
+
+// The LK mblock_info property is little-endian (unlike reg). Require
+// both full banks inside sorted free extents of the corresponding rank.
+STATIC BOOLEAN MblocksCoverBanks (INT32 Node)
+{
+  INT32 Len;
+  CONST UINT8 *Data = FdtGetProp (mLiveFdt, Node, "mblock_info", &Len);
+  UINT64 Count, Start, Size, Rank, End = 0;
+  UINTN I, Bank = 0;
+
+  if (!Data || Len != 22552) { return FALSE; }
+  Count = ReadUnaligned64 ((CONST UINT64 *)Data);
+  if (Count == 0 || Count > 128) { return FALSE; }
+  Data += 8;
+  for (I = 0; I < Count; ++I, Data += 24) {
+    Start = ReadUnaligned64 ((CONST UINT64 *)Data);
+    Size = ReadUnaligned64 ((CONST UINT64 *)(Data + 8));
+    Rank = ReadUnaligned64 ((CONST UINT64 *)(Data + 16));
+    if (Start < End || Size == 0 || Size > MAX_UINT64 - Start) { return FALSE; }
+    End = Start + Size;
+    if (Bank < ARRAY_SIZE (mBanks) && Rank == Bank &&
+        Start <= mBanks[Bank][0] && End >= mBanks[Bank][1]) {
+      ++Bank;
+    }
+  }
+  return Bank == ARRAY_SIZE (mBanks);
 }
 
 STATIC BOOLEAN BanksSafe (VOID)
@@ -40,7 +67,7 @@ STATIC BOOLEAN BanksSafe (VOID)
     return FALSE;
   }
   Node = FdtPathOffset (mLiveFdt, "/memory@40000000");
-  if (Node < 0) { return FALSE; }
+  if (Node < 0 || !MblocksCoverBanks (Node)) { return FALSE; }
   Reg = FdtGetProp (mLiveFdt, Node, "reg", &Len);
   if (!Reg || Len != 16 || Be64 (Reg) != 0x40000000 || Be64 (Reg + 8) != 0x300000000ULL) {
     return FALSE;
@@ -52,7 +79,10 @@ STATIC BOOLEAN BanksSafe (VOID)
   }
   for (Node = FdtFirstSubnode (mLiveFdt, Parent); Node >= 0; Node = FdtNextSubnode (mLiveFdt, Node)) {
     Reg = FdtGetProp (mLiveFdt, Node, "reg", &Len);
-    if (!Reg && Len == -FDT_ERR_NOTFOUND) { continue; } // dynamic, no assigned address
+    if (!Reg && Len == -FDT_ERR_NOTFOUND) {
+      // All four observed dynamic pools are confined below the window.
+      Reg = FdtGetProp (mLiveFdt, Node, "alloc-ranges", &Len);
+    }
     if (!Reg || Len != 16) { return FALSE; }
     Start = Be64 (Reg);
     Size = Be64 (Reg + 8);
