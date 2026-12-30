@@ -53,7 +53,7 @@ index 7cee41f..c4ca898 100644
 +    STATIC CONST CHAR8 Name[32] = "rothko-map";
 +    EFI_STATUS (EFIAPI *Publish)(VOID);
 +    UINT8 *Report;
-+    if (WindowFloor != 0x16c000000ULL || WindowSize != 0xa0000000ULL ||
++    if (WindowFloor != 0x16c000000ULL || WindowSize != 0xb0000000ULL ||
 +        ExcludedCapacity != 3 || TreeSize - ExcludedOffset < 48 + 36 + 40 ||
 +        !DarwinBootArgDisabled (CommandLine, "window-auto=0")) {
 +      Status = EFI_UNSUPPORTED;
@@ -76,12 +76,13 @@ index 7cee41f..c4ca898 100644
      ConfigWindowSize = WindowSize;
      if (!DarwinBootArgDisabled (CommandLine, "window-auto=0")) {
        EFI_MEMORY_DESCRIPTOR  *AutoMap;
-@@ -1213,6 +1273,14 @@ Boot (
+@@ -1213,6 +1273,15 @@ Boot (
        Status = AllocateSpan (&Kernel, WindowSize, WindowFloor, HeadSize, &Address);
      }
      Allocated = HeadSize;
 +    if (!EFI_ERROR (Status)) {
-+      if (Address < WindowFloor || Address > WindowFloor + BLOCK_SIZE) {
++      if (Address < WindowFloor || Address > WindowFloor + BLOCK_SIZE ||
++          Address > 0x220000000ULL - WindowSize) {
 +        Status = EFI_COMPROMISED_DATA;
 +        goto Fail;
 +      }

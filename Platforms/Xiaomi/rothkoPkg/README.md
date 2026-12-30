@@ -175,7 +175,7 @@ python3 Platforms/Xiaomi/rothkoPkg/DeviceBuild.py \
 See the repository root README for submodule setup, the matching
 `UniXNU-rothko` package layout and the current verification boundary.
 
-### F46a opt-in high window (12 GiB test unit)
+### F46bn opt-in high window (12 GiB test unit)
 
 The read-only volume driver exposes a private callback. Only the matching
 loader invokes it after the inputs are read. Apply the board overlay once
@@ -187,12 +187,17 @@ git -C ../UniXNU/drivers/DarwinBoot apply "$PWD/Platforms/Xiaomi/rothkoPkg/Darwi
 ```
 
 The normal contiguous request keeps the old path. For a span, require
-window-auto=0, floor 0x16c000000, size 0xa0000000, three exclusion slots
+window-auto=0, floor 0x16c000000, size 0xb0000000, three exclusion slots
 and an adjacent blank 40-byte rothko-map. Its five little-endian u64s
 carry the original largest run base and length, largest aligned capacity,
 selected base and span. Only the final exclusion table after EBS describes
 holes. The 12 GiB FDT must have an empty reserve map, the expected memory
 node and DRAMC reservation, and no assigned reserved-memory overlap.
-Only two independently checked GCD gaps become WB system RAM. The
-24 GiB RothkoHighMemDxe remains omitted. Do not use other capacities or
+Only two independently checked GCD gaps become WB system RAM.
+The 2816 MiB window must end at or below 0x220000000. It uses the same
+two published ranges as e759131 and excludes the 64 MiB DRAMC reservation.
+With no further exclusions the expected XNU limit is 2752 MiB. Verify the
+final EFISPAN, EFIHOLE and MEMORY records on the target. Keep e759131
+for payloads that request the prior 2560 MiB profile.
+The 24 GiB RothkoHighMemDxe remains omitted. Do not use other capacities or
 enable outside-window adoption with this profile.
